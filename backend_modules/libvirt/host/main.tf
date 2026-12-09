@@ -3,7 +3,7 @@ locals {
   resource_name_prefix = "${var.base_configuration["name_prefix"]}${var.name}"
   manufacturer = lookup(var.provider_settings, "manufacturer", "Intel")
   product      = lookup(var.provider_settings, "product", "Genuine")
-  combustion_images  = ["slmicro60o", "slmicro61o", "slmicro62o", "sles160o", "sles161o", "slesforsap160o", "slesforsap161o"]
+  combustion_images  = ["microoso", "slmicro60o", "slmicro61o", "slmicro62o", "sles160o", "sles161o", "slesforsap160o", "slesforsap161o"]
   // architecture of the hypervisor (x86_64, aarch64, ppc64le...)
   // It sizes resources with "count", so it must be known at plan time: do not read it from a data source
   arch               = lookup(var.provider_settings, "arch", length(regexall("ppc", var.image)) > 0 ? "ppc64le" : "x86_64")
@@ -16,7 +16,10 @@ locals {
         permissions = "0700"
     }
   ]
-  container_runtime = lookup(var.grains, "container_runtime", "")
+  // Only the combustion script uses it. Read it from provider_settings, not from var.grains: a reference to the whole
+  // of var.grains is a dependency on everything in it, and in the grains of the controller there are the names of the
+  // other hosts. Even when the host has no combustion disk (count 0) the VM waits for the disks it refers to.
+  container_runtime = lookup(var.provider_settings, "container_runtime", "")
   product_version = var.product_version != null ? var.product_version : var.base_configuration["product_version"]
 
   combustion = contains(local.combustion_images, var.image)
@@ -280,6 +283,8 @@ resource "libvirt_domain" "domain" {
 }
 
 resource "terraform_data" "provisioning" {
+  // only ordering: the provisioning waits for it, see the "wait_for" variable
+  input = var.wait_for
   depends_on = [libvirt_domain.domain]
 
   triggers_replace = {
@@ -437,13 +442,24 @@ resource "terraform_data" "provisioning" {
   }
 }
 
-output "configuration" {
-  depends_on = [libvirt_domain.domain, terraform_data.provisioning]
-  value = {
+locals {
+  configuration = {
     ids       = libvirt_domain.domain[*].id
     hostnames = [for value_used in libvirt_domain.domain : local.overwrite_fqdn != "" ? local.overwrite_fqdn : "${value_used.name}.${var.base_configuration["domain"]}"]
     macaddrs  = [for value_used in libvirt_domain.domain : value_used.network_interface[0].mac if length(value_used.network_interface) > 0]
     private_macs = [for value_used in libvirt_domain.domain : value_used.network_interface[1].mac if length(value_used.network_interface) > 1]
     ipaddrs  = [for value_used in libvirt_domain.domain : value_used.network_interface[0].addresses if length(value_used.network_interface) > 0]
   }
+}
+
+output "configuration" {
+  depends_on = [libvirt_domain.domain, terraform_data.provisioning]
+  value = local.configuration
+}
+
+// The same value as "configuration", but available as soon as the VMs exist, without waiting for their provisioning.
+// Use it for consumers that only need the identity of the hosts (names, MAC addresses), not a configured host.
+output "early_configuration" {
+  depends_on = [libvirt_domain.domain]
+  value = local.configuration
 }

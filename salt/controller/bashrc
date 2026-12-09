@@ -203,6 +203,10 @@ grains.get('ubuntu2604_sshminion') }}" {% else %}# no UBUNTU2604 ssh minion defi
 }}" {% else %}# no DEBIAN13 minion defined {% endif %}
 {% if grains.get('debian13_sshminion') | default(false, true) %}export DEBIAN13_SSHMINION="{{
 grains.get('debian13_sshminion') }}" {% else %}# no DEBIAN13 ssh minion defined {% endif %}
+{% if grains.get('tumbleweed_minion') | default(false, true) %}export TUMBLEWEED_MINION="{{ grains.get('tumbleweed_minion')
+}}" {% else %}# no TUMBLEWEED minion defined {% endif %}
+{% if grains.get('tumbleweed_sshminion') | default(false, true) %}export TUMBLEWEED_SSHMINION="{{
+grains.get('tumbleweed_sshminion') }}" {% else %}# no TUMBLEWEED ssh minion defined {% endif %}
 {% if grains.get('raspios13_minion') | default(false, true) %}export RASPIOS13_MINION="{{ grains.get('raspios13_minion')
 }}" {% else %}# no RASPIOS13 minion defined {% endif %}
 {% if grains.get('raspios13_sshminion') | default(false, true) %}export RASPIOS13_SSHMINION="{{
@@ -288,7 +292,7 @@ export CREATE_VAR_PGSQL_PV=true
 {% endif %}
 
 # Ruby specific settings
-export GEM_PATH="/usr/lib64/ruby/gems/3.4.0"
+export GEM_PATH="/usr/lib64/ruby/gems/4.0.0"
 export PLAYWRIGHT_CLI_EXECUTABLE_PATH=/usr/local/bin/playwright
 
 {% if grains.get('prometheus_push_gateway_url') | default(false, true) %}
@@ -298,8 +302,14 @@ export PROMETHEUS_PUSH_GATEWAY_URL="{{ grains.get('prometheus_push_gateway_url')
 {% endif %}
 
 #### Generate certificates for Google Chrome
-if [ ! -f /etc/pki/trust/anchors/$SERVER.cert ]; then
-  wget http://$SERVER/pub/RHN-ORG-TRUSTED-SSL-CERT -O /etc/pki/trust/anchors/$SERVER.cert
-  update-ca-certificates
-  certutil -d sql:/root/.pki/nssdb -A -t TC -n "susemanager" -i /etc/pki/trust/anchors/$SERVER.cert
+# Missing or empty (-s) anchor: fetch again. Download to a temp file first: `wget -O <anchor>` leaves an empty anchor when the server does not answer yet,
+# and a plain `-f` guard then never retried (5.2 BV controller, 2026-12-03: every API login failed with "certificate verify failed").
+if [ ! -s /etc/pki/trust/anchors/$SERVER.cert ]; then
+  if wget http://$SERVER/pub/RHN-ORG-TRUSTED-SSL-CERT -O /tmp/$SERVER.cert.tmp && [ -s /tmp/$SERVER.cert.tmp ]; then
+    mv /tmp/$SERVER.cert.tmp /etc/pki/trust/anchors/$SERVER.cert
+    update-ca-certificates
+    certutil -d sql:/root/.pki/nssdb -A -t TC -n "susemanager" -i /etc/pki/trust/anchors/$SERVER.cert
+  else
+    rm -f /tmp/$SERVER.cert.tmp  # the next login shell tries again
+  fi
 fi

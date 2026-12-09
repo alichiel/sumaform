@@ -36,7 +36,10 @@ module "server_containerized" {
   connect_to_additional_network = false
   image                         = var.image == "default" ? var.images[local.product_version] : var.image
   provision                     = var.provision
-  provider_settings             = var.provider_settings
+  // The runtime is also given here, for the combustion script of the host (see container_runtime of the libvirt backend),
+  // with the override of additional_grains, which wins in the grains too
+  provider_settings             = merge(var.provider_settings,
+    { container_runtime = lookup(var.additional_grains, "container_runtime", var.runtime) })
   main_disk_size                = var.main_disk_size
   additional_disk_size          = var.repository_disk_size
   second_additional_disk_size   = var.database_disk_size
@@ -110,6 +113,19 @@ output "configuration" {
   value = {
     id                 = length(module.server_containerized.configuration["ids"]) > 0 ? module.server_containerized.configuration["ids"][0] : null
     hostname           = length(module.server_containerized.configuration["hostnames"]) > 0 ? module.server_containerized.configuration["hostnames"][0] : null
+    username           = var.server_username
+    password           = var.server_password
+    runtime            = var.runtime
+    product_version    = local.product_version
+    first_user_present = true
+  }
+}
+
+// Same as "configuration", but without waiting for the provisioning of the hosts: see backend_modules/libvirt/host/main.tf
+output "early_configuration" {
+  value = {
+    id                 = length(module.server_containerized.early_configuration["ids"]) > 0 ? module.server_containerized.early_configuration["ids"][0] : null
+    hostname           = length(module.server_containerized.early_configuration["hostnames"]) > 0 ? module.server_containerized.early_configuration["hostnames"][0] : null
     username           = var.server_username
     password           = var.server_password
     runtime            = var.runtime
