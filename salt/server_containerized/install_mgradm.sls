@@ -7,7 +7,7 @@ mgradm_config:
 {% if not (grains.get('server_hub_peripheral') | default(false, true)) and not (grains.get('skip_server_install') | default(false, true)) %}
 mgradm_install:
   cmd.run:
-    - name: mgradm install podman --logLevel=debug --config /root/mgradm.yaml {{ grains['fqdn'] }}
+    - name: export UYUNI_SKIP_PREREQUISITES=1 ; mgradm install podman --logLevel=debug --config /root/mgradm.yaml {{ grains['fqdn'] }}
     - unless: podman ps | grep uyuni-server
     - require:
       - sls: server_containerized.install_common
