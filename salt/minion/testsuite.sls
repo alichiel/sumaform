@@ -1,6 +1,6 @@
 {% if grains.get('testsuite') | default(false, true) %}
 
-{% if not grains['osfullname'] in ['SLE Micro', 'SL-Micro'] %}
+{% if not grains['osfullname'] in ['SLE Micro', 'SL-Micro', 'openSUSE MicroOS'] %}
 
 # Dependencies already satisfied by the images
 # https://build.opensuse.org/project/show/systemsmanagement:sumaform:images:microos
@@ -24,6 +24,20 @@ debian_cucumber_requisites:
   pkg.installed:
     - pkgs:
       - wget
+    - require:
+      - sls: default
+
+{% endif %}
+
+{% if grains['os_family'] == 'RedHat' %}
+
+# Hardware refresh needs dmidecode; images from Rocky 9.9 on no longer ship it.
+# Install it now from the distro repos: after bootstrap only the test channels
+# are enabled and they don't carry it
+redhat_cucumber_requisites:
+  pkg.installed:
+    - pkgs:
+      - dmidecode
     - require:
       - sls: default
 

@@ -20,7 +20,6 @@ tools_additional_repo:
     - baseurl: http://{{ grains.get("mirror") | default("download.suse.de", true) }}/ibs/Devel:/Galaxy:/Manager:/Stable:/MLMTools-SLE16/product/repo/Multi-Linux-ManagerTools-SLE-16-{{ grains.get("cpuarch") }}/
     - refresh: True
     - priority: 98
-    - gpgcheck: 0
 
 {% endif %} {# 'nightly' in grains.get('product_version')#}
 {% endif %} {# if '16' in grains['osrelease'] #}
@@ -100,7 +99,7 @@ tools_additional_repo:
     - refresh: True
     - priority: 98
 
-{% elif 'head' == grains.get('product_version') | default('', true) %}
+{% elif product_version in ('head', 'head-staging') %}
 
 tools_additional_repo:
   pkgrepo.managed:
@@ -147,7 +146,7 @@ tools_additional_repo:
   - refresh: True
   - priority: 98
 
-{% elif 'head' == grains.get('product_version') | default('', true) %}
+{% elif product_version in ('head', 'head-staging') %}
 
 tools_additional_repo:
   pkgrepo.managed:
@@ -167,13 +166,21 @@ tools_pool_repo:
     - refresh: True
 
 # Devel Tools Repos
+{% if 'nightly' in product_version %}
 tools_additional_repo:
   pkgrepo.managed:
-  - baseurl: http://{{ grains.get("mirror") | default("download.suse.de", true) }}/ibs/Devel:/Galaxy:/Manager:/Stable:/MLMTools-SLE16/product/repo/Multi-Linux-ManagerTools-SLE-16-{{ grains.get("cpuarch") }}/
-  - refresh: True
-  - priority: 98
-  - gpgcheck: 0
+    - baseurl: http://{{ grains.get("mirror") | default("download.suse.de", true) }}/ibs/Devel:/Galaxy:/Manager:/Stable:/MLMTools-SLE16/product/repo/Multi-Linux-ManagerTools-SLE-16-{{ grains.get("cpuarch") }}/
+    - refresh: True
+    - priority: 98
 
+{% elif product_version in ('head', 'head-staging') %}
+tools_additional_repo:
+  pkgrepo.managed:
+    - baseurl: http://{{ grains.get("mirror") | default("dist.suse.de", true) }}/ibs/Devel:/Galaxy:/Manager:/Main:/MLMTools-Beta-SLE16/product/repo/Multi-Linux-ManagerTools-Beta-SLE-16-{{ grains.get("cpuarch") }}/
+    - refresh: True
+    - priority: 98
+
+{% endif %} {# Devel Tools Repos #}
 {% endif %} {# '16' in grains['osrelease'] #}
 
 {% endif %} {# grains['osfullname'] == 'SLES' #}
@@ -196,7 +203,7 @@ tools_additional_repo:
   - refresh: True
   - priority: 98
 
-{% elif 'head' == grains.get('product_version') | default('', true) %}
+{% elif product_version in ('head', 'head-staging') %}
 
 tools_additional_repo:
   pkgrepo.managed:
@@ -223,7 +230,7 @@ tools_additional_repo:
   - refresh: True
   - priority: 98
 
-{% elif 'head' == grains.get('product_version') | default('', true) %}
+{% elif product_version in ('head', 'head-staging') %}
 
 tools_additional_repo:
   pkgrepo.managed:
@@ -268,7 +275,7 @@ tools_additional_repo:
   - refresh: True
   - priority: 98
 
-{% elif 'head' == grains.get('product_version') | default('', true) %}
+{% elif product_version in ('head', 'head-staging') %}
 
 tools_additional_repo:
   pkgrepo.managed:
@@ -340,7 +347,7 @@ tools_additional_repo:
       - cmd: suse_res7_key
     {% endif %}
 
-{% elif 'head' == grains.get('product_version') | default('', true) %}
+{% elif product_version in ('head', 'head-staging') %}
 
 tools_additional_repo:
   pkgrepo.managed:
@@ -422,8 +429,9 @@ additional_tools_update_repo:
     - humanname: additional_tools_update_repo
     - file: /etc/apt/sources.list.d/additional_tools_update_repo.list
     - refresh: True
-    - name: deb {{ additional_tools_update_repo }} /
+    - name: deb [signed-by=/etc/apt/keyrings/sumaform-mlm-ubuntu-tools-devel-stable-{{ release }}.gpg] {{ additional_tools_update_repo }} /
     - key_url: {{ additional_tools_update_repo }}/Release.key
+    - aptkey: False
 
 additional_tools_update_repo_raised_priority:
   file.managed:
@@ -433,7 +441,7 @@ additional_tools_update_repo_raised_priority:
             Pin: release l=Devel:Galaxy:Manager:Stable:MLMTools-Ubuntu{{ release }}
             Pin-Priority: 800
 
-{% elif 'head' == grains.get('product_version') | default('', true) %}
+{% elif product_version in ('head', 'head-staging') %}
 
 {% set additional_tools_update_repo = 'http://' + grains.get("mirror") | default("dist.suse.de", true) + '/ibs/Devel:/Galaxy:/Manager:/Main:/MLMTools-Beta-Ubuntu' + release + '/xUbuntu_' + release + '-debbuild' %}
 additional_tools_update_repo:
@@ -441,8 +449,9 @@ additional_tools_update_repo:
     - humanname: additional_tools_update_repo
     - file: /etc/apt/sources.list.d/additional_tools_update_repo.list
     - refresh: True
-    - name: deb {{ additional_tools_update_repo }} /
+    - name: deb [signed-by=/etc/apt/keyrings/sumaform-mlm-ubuntu-tools-devel-beta-{{ release }}.gpg] {{ additional_tools_update_repo }} /
     - key_url: {{ additional_tools_update_repo }}/Release.key
+    - aptkey: False
 
 tools_additional_tools_update_repo:
   file.managed:
@@ -520,7 +529,7 @@ tools_additional_repo_raised_priority:
             Pin: release l=Devel:Galaxy:Manager:Stable:MLMTools-Debian{{ release }}
             Pin-Priority: 800
 
-{% elif 'head' == grains.get('product_version') | default('', true) %}
+{% elif product_version in ('head', 'head-staging') %}
 
 {% set tools_additional_repo = 'http://' + grains.get("mirror") | default("dist.suse.de", true) + '/ibs/Devel:/Galaxy:/Manager:/Main:/MLMTools-Beta-Debian' + release + '/Debian_' + release %}
 tools_additional_repo:

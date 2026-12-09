@@ -211,11 +211,6 @@ variable "database_disk_size" {
   default     = 0
 }
 
-variable "roles" {
-  description = "List of the host roles"
-  default     = ["proxy_containerized"]
-}
-
 variable "avahi_reflector" {
   description = "if using avahi, let the daemon be a reflector"
   default     = false
@@ -235,4 +230,10 @@ variable "provision" {
   description = "Indicates whether servers should be provisioned or not"
   type        = bool
   default     = true
+}
+
+variable "wait_for" {
+  description = "Any value: the provisioning of the proxy is only done after it is known, but its VM is created without waiting for it. Typically the configuration of the server, which has to be provisioned first"
+  type        = any
+  default     = null
 }
